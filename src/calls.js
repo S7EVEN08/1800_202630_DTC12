@@ -105,7 +105,7 @@ function updateStep() {
 
     // Disable Previous on Step 1
     previousButton.disabled = currentStep === 1;
-
+    
     // Change Next button text on the final step
     if (currentStep === steps.length) {
         nextButton.textContent = "Complete Guide";
