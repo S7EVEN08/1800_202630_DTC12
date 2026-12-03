@@ -1,72 +1,146 @@
-
+import "./components/site-navbar.js";
 import {
   collection,
   addDoc,
   getDocs,
-  serverTimestamp
-} from "firebase/firestore";
-
-import { db } from "./firebaseConfig.js";
-
-// Get HTML elements
   serverTimestamp,
+  doc,
+  getDoc,
+  updateDoc,
 } from "firebase/firestore";
+
 import { db } from "./firebaseConfig.js";
 
-// Ask for Help
 const descriptionInput = document.getElementById("problem-description");
 const submitButton = document.getElementById("submit-help");
+const photoInput = document.getElementById("problem-image");
 
-// ==========================================
-// SUBMIT A PROBLEM
-// ==========================================
+// Get the document ID from the URL
+const params = new URLSearchParams(window.location.search);
+const requestId = params.get("docID");
 
+// Store the previous photo
+let previousPhoto = "";
+// Load previous help request
+async function loadRequest() {
+  if (!requestId) {
+    return;
+  }
+
+  submitButton.disabled = true;
+
+  try {
+    const requestRef = doc(db, "helpRequests", requestId);
+    const requestSnap = await getDoc(requestRef);
+
+    if (requestSnap.exists()) {
+      const request = requestSnap.data();
+
+      // Restore problem description
+      descriptionInput.value = request.description;
+
+      // Restore previous photo
+      previousPhoto = request.photoUrl || "";
+
+      if (previousPhoto) {
+        const preview = document.getElementById("imagePreview");
+
+        preview.src = previousPhoto;
+        preview.classList.remove("d-none");
+      }
+
+      submitButton.disabled = false;
+    } else {
+      alert("Help request not found.");
+    }
+  } catch (error) {
+    console.error("Error loading request:", error);
+    alert("Failed to load help request.");
+  }
+}
+
+loadRequest();
+
+
+// Show photo preview
+function showPreview(event) {
+  const file = event.target.files[0];
+  const preview = document.getElementById("imagePreview");
+
+  if (file) {
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove("d-none");
+  }
+}
+
+// Run showPreview when a photo is selected
+photoInput.addEventListener("change", showPreview);
+
+// Shrink a photo and convert it into Base64 text
+function resizeImage(file, maxSize = 600) {
+  return new Promise(function (resolve, reject) {
+    const img = new Image();
+
+    img.onload = function () {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+
+      canvas.getContext("2d").drawImage(
+        img, 0, 0, canvas.width, canvas.height
+      );
+
+      resolve(canvas.toDataURL("image/jpeg", 0.7));
+    };
+
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// Submit help request
 submitButton.addEventListener("click", async function () {
-
-  // Get value from the text area
   const description = descriptionInput.value.trim();
+  const photo = photoInput.files[0];
 
-  // Check if the description is empty
   if (description === "") {
     alert("Please describe your problem.");
     return;
   }
 
+  submitButton.disabled = true;
+
   try {
+    // Resize photo and convert it into Base64
+    const photoUrl = photo ? await resizeImage(photo) : "";
 
-    // Save the problem to Firestore
-    await addDoc(collection(db, "helpRequests"), {
+    // Check image size before saving to Firestore
+    if (photoUrl.length > 800000) {
+      alert("The image is too large. Please select another image.");
+      return;
+    }
+
+    // Save help request to Firebase
+    const docRef = await addDoc(collection(db, "helpRequests"), {
       description: description,
-      photoUrl: "",
-      timestamp: serverTimestamp()
-  addDoc(collection(db, "helpRequests"), {
-    description: description,
-    photoUrl: "",
-  })
-    .then(function (docRef) {
-      descriptionInput.value = "";
-
-      // Go to Contact Method page with the document ID
-      location.href = "contact-method.html?docID=" + docRef.id;
-    })
-    .catch(function (error) {
-      console.error("Error submitting request:", error);
-      alert("Failed to submit help request.");
+      photoUrl: photoUrl,
+      timestamp: serverTimestamp(),
     });
 
-    alert("Help request submitted successfully!");
-
-    // Clear the text area
+    // Clear the inputs
     descriptionInput.value = "";
+    photoInput.value = "";
 
-    // Refresh the latest problems
-    displayProblems();
-
+    // Go to Contact Method page with the document ID
+    location.href = "contact-method.html?docID=" + docRef.id;
   } catch (error) {
-    console.error("Error submitting problem:", error);
+    console.error("Error submitting request:", error);
     alert("Failed to submit help request.");
+  } finally {
+    submitButton.disabled = false;
   }
-
 });
 
 
@@ -74,30 +148,30 @@ submitButton.addEventListener("click", async function () {
 // SUBMIT A SOLUTION
 // ==========================================
 
-async function submitReview(event) {
+async function submitSolution(event) {
 
-  // Prevent page from refreshing
+  // Prevent the page from refreshing
   event.preventDefault();
 
   // Get values from the form
-  const title = document.getElementById("reviewTitle").value.trim();
-  const text = document.getElementById("reviewText").value.trim();
+  const problem = document.getElementById("solutionProblem").value.trim();
+  const solution = document.getElementById("solutionText").value.trim();
 
-  // Check if the fields are empty
-  if (title === "" || text === "") {
+  // Check if fields are empty
+  if (problem === "" || solution === "") {
     alert("Please fill in both fields.");
     return;
   }
 
-  // Create a solution object
+  // Create solution object
   const newSolution = {
-    title: title,
-    text: text,
-    timestamp: serverTimestamp()
+    problem: problem,
+    solution: solution,
+    problemTimestamp: serverTimestamp(),
+    solutionTimestamp: serverTimestamp()
   };
 
   try {
-
     // Save solution to Firestore
     await addDoc(collection(db, "solutions"), newSolution);
 
@@ -106,117 +180,38 @@ async function submitReview(event) {
     // Clear the form
     event.target.reset();
 
-    // Refresh the solutions
+    // Refresh displayed solutions
     displaySolutions();
 
   } catch (error) {
-
     console.error("Error saving solution:", error);
     alert("Failed to submit solution.");
-
   }
 }
 
-
-// Listen for solution form submission
-document.getElementById("reviewForm")
-  .addEventListener("submit", submitReview);
-
-
-// ==========================================
-// DISPLAY LATEST PROBLEMS
-// ==========================================
-
-async function displayProblems() {
-
-  const container = document.getElementById("reviews-go-here");
-
-  // Clear old problems
-  container.innerHTML = "";
-
-  try {
-
-    // Read all documents from helpRequests
-    const querySnapshot = await getDocs(
-      collection(db, "helpRequests")
-    );
-
-    // Check if there are any problems
-    if (querySnapshot.empty) {
-      container.textContent = "No problems submitted yet.";
-      return;
-    }
-
-    // Convert documents into an array
-    const problems = querySnapshot.docs.map(doc => doc.data());
-
-    // Sort by newest first
-    problems.sort((a, b) =>
-      (b.timestamp?.toMillis() || 0) -
-      (a.timestamp?.toMillis() || 0)
-    );
-
-    // Display each problem
-    problems.forEach(problem => {
-
-      // Create a Bootstrap card
-      const card = document.createElement("div");
-      card.className = "card mb-3";
-
-      const cardBody = document.createElement("div");
-      cardBody.className = "card-body";
-
-      // Problem description
-      const description = document.createElement("p");
-      description.className = "card-text";
-      description.textContent = problem.description;
-
-      // Date
-      const date = document.createElement("small");
-      date.className = "text-muted";
-
-      date.textContent = problem.timestamp
-        ? problem.timestamp.toDate().toLocaleString()
-        : "Just now";
-
-      // Add everything to the card
-      cardBody.appendChild(description);
-      cardBody.appendChild(date);
-
-      card.appendChild(cardBody);
-      container.appendChild(card);
-
-    });
-
-  } catch (error) {
-
-    console.error("Error loading problems:", error);
-    container.textContent = "Failed to load problems.";
-
-  }
-
-}
+// Connect solution form to JavaScript
+document.getElementById("solutionForm")
+  .addEventListener("submit", submitSolution);
 
 
 // ==========================================
-// DISPLAY RECENT SOLUTIONS
+// DISPLAY LATEST PROBLEMS AND SOLUTIONS
 // ==========================================
 
 async function displaySolutions() {
 
-  const container = document.getElementById("solutions-go-here");
+  const container = document.getElementById("problems-go-here");
+  const template = document.getElementById("reviewTemplate");
 
-  // Clear old solutions
+  // Clear previous cards
   container.innerHTML = "";
 
   try {
-
-    // Read all solutions from Firestore
+    // Read solutions from Firestore
     const querySnapshot = await getDocs(
       collection(db, "solutions")
     );
 
-    // Check if there are solutions
     if (querySnapshot.empty) {
       container.textContent = "No solutions submitted yet.";
       return;
@@ -225,57 +220,55 @@ async function displaySolutions() {
     // Convert documents into an array
     const solutions = querySnapshot.docs.map(doc => doc.data());
 
-    // Sort by newest first
+    // Sort newest first
     solutions.sort((a, b) =>
-      (b.timestamp?.toMillis() || 0) -
-      (a.timestamp?.toMillis() || 0)
+      (b.solutionTimestamp?.toMillis() || 0) -
+      (a.solutionTimestamp?.toMillis() || 0)
     );
 
     // Display each solution
     solutions.forEach(solution => {
 
-      // Create card
-      const card = document.createElement("div");
-      card.className = "card mb-3";
+      // Skip documents without the required fields
+      if (!solution.problem || !solution.solution) {
+        return;
+      }
 
-      const cardBody = document.createElement("div");
-      cardBody.className = "card-body";
+      // Clone the HTML template
+      const card = template.content.cloneNode(true);
 
-      // Solution title
-      const title = document.createElement("h5");
-      title.className = "card-title";
-      title.textContent = solution.title;
+      // Display problem
+      card.querySelector(".solution-problem").textContent =
+        solution.problem;
 
-      // Solution description
-      const text = document.createElement("p");
-      text.className = "card-text";
-      text.textContent = solution.text;
+      // Display solution
+      card.querySelector(".solution-text").textContent =
+        solution.solution;
 
-      // Date
-      const date = document.createElement("small");
-      date.className = "text-muted";
+      // Problem date
+      const problemDate = solution.problemTimestamp
+        ? solution.problemTimestamp.toDate().toLocaleString()
+        : "Date unavailable";
 
-      date.textContent = solution.timestamp
-        ? solution.timestamp.toDate().toLocaleString()
-        : "Just now";
+      card.querySelector(".problem-date").textContent =
+        problemDate;
 
-      // Add elements to the card
-      cardBody.appendChild(title);
-      cardBody.appendChild(text);
-      cardBody.appendChild(date);
+      // Solution date
+      const solutionDate = solution.solutionTimestamp
+        ? solution.solutionTimestamp.toDate().toLocaleString()
+        : "Date unavailable";
 
-      card.appendChild(cardBody);
+      card.querySelector(".solution-date").textContent =
+        solutionDate;
+
+      // Add card to webpage
       container.appendChild(card);
-
     });
 
   } catch (error) {
-
     console.error("Error loading solutions:", error);
     container.textContent = "Failed to load solutions.";
-
   }
-
 }
 
 
@@ -283,87 +276,4 @@ async function displaySolutions() {
 // LOAD DATA WHEN PAGE OPENS
 // ==========================================
 
-displayProblems();
-// Leave a Solution
-async function submitSolution(event) {
-  event.preventDefault();
-
-  // Get values from the form
-  const newSolution = {
-    problem: document.getElementById("solutionProblem").value,
-    solution: document.getElementById("solutionText").value,
-    problemTimestamp: serverTimestamp(),
-    solutionTimestamp: serverTimestamp(),
-  };
-
-  try {
-    // Save to Firebase
-    await addDoc(collection(db, "solutions"), newSolution);
-
-    // Clear the form
-    event.target.reset();
-
-    // Display the updated list
-    displaySolutions();
-  } catch (error) {
-    alert(
-      `Error saving solution:\n${error.code || ""}\n${error.message || error}`,
-    );
-  }
-}
-
-// Submit solution form
-document
-  .getElementById("solutionForm")
-  .addEventListener("submit", submitSolution);
-
-// Display Problems and Solutions
-async function displaySolutions() {
-  const container = document.getElementById("problems-go-here");
-  const template = document.getElementById("reviewTemplate");
-
-  container.innerHTML = "";
-
-  try {
-    // Read solutions from Firebase
-    const querySnapshot = await getDocs(collection(db, "solutions"));
-
-    querySnapshot.forEach((doc) => {
-      const solution = doc.data();
-
-      if (!solution.problem || !solution.solution) {
-        return;
-      }
-
-      const card = template.content.cloneNode(true);
-
-      // Display problem
-      card.querySelector(".solution-problem").textContent = solution.problem;
-
-      // Display problem timestamp
-      const problemDate = solution.problemTimestamp
-        ? solution.problemTimestamp.toDate().toLocaleString()
-        : "Date unavailable";
-
-      card.querySelector(".problem-date").textContent = problemDate;
-
-      // Display solution
-      card.querySelector(".solution-text").textContent = solution.solution;
-
-      // Display solution timestamp
-      const solutionDate = solution.solutionTimestamp
-        ? solution.solutionTimestamp.toDate().toLocaleString()
-        : "Date unavailable";
-
-      card.querySelector(".solution-date").textContent = solutionDate;
-
-      // Add card to webpage
-      container.appendChild(card);
-    });
-  } catch (error) {
-    console.error("Error loading solutions:", error);
-  }
-}
-
-// Display saved solutions when page loads
 displaySolutions();
