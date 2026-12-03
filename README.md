@@ -74,14 +74,38 @@ Older and Wiser connects to the theme in several ways:
 
 ## Setup Instructions
 
-Make sure Node.js and npm are installed before running the application.
+Make sure Git, Node.js, and npm are installed before
+running the application.
 
-1. Clone the repository from GitHub.
+1. Clone the repository from GitHub using
+   `git clone https://github.com/S7EVEN08/1800_202630_DTC12.git`.
 2. Open the project folder in Visual Studio Code.
 3. Open the terminal and run `npm install` to install
    the required packages.
-4. Run `npm run dev` to start the development server.
-5. Open the URL shown in the terminal to view the application.
+
+### Firebase Setup
+
+Before running the application, set up Firebase by
+following these steps:
+
+1. Create a `.env` file in the main project folder.
+2. Copy the required configuration values from the
+   Firebase project settings.
+3. Add the following environment variables to the env file:
+
+   - `VITE_FIREBASE_API_KEY`
+   - `VITE_FIREBASE_AUTH_DOMAIN`
+   - `VITE_FIREBASE_PROJECT_ID`
+   - `VITE_FIREBASE_APP_ID`
+
+4. Make sure the .env  file is included in `.gitignore`
+   to avoid sharing the file on GitHub.
+
+### Running the Application
+
+1. Open the terminal and run `npm run dev` to start
+   the development server.
+2. Open the URL shown in the terminal to view the application.
 
 To build the application, run `npm run build`.
 
