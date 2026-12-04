@@ -91,14 +91,14 @@ following these steps:
 1. Create a `.env` file in the main project folder.
 2. Copy the required configuration values from the
    Firebase project settings.
-3. Add the following environment variables to the `.env` file:
+3. Add the following environment variables to the env file:
 
    - `VITE_FIREBASE_API_KEY`
    - `VITE_FIREBASE_AUTH_DOMAIN`
    - `VITE_FIREBASE_PROJECT_ID`
    - `VITE_FIREBASE_APP_ID`
 
-4. Make sure the `.env` file is included in `.gitignore`
+4. Make sure the .env  file is included in `.gitignore`
    to avoid sharing the file on GitHub.
 
 ### Running the Application

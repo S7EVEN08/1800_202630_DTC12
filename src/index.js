@@ -27,7 +27,7 @@ async function displayGuides() {
                  </div>
                  <h5 class="card-title">Guides</h5>
                  <p class="card-text"> Follow simple step-by-step instructions to learn how to use technology.</p>
-                 <a href="guide.html" class="btn btn-success mt-auto align-self-start">View Guides</a>
+                 <a href="construction.html" class="btn btn-success mt-auto align-self-start">View Guides</a>
              </div>
           </div>
       </div>
